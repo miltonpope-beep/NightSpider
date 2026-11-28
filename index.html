@@ -60,6 +60,8 @@ body{height:100%;margin:0;background:radial-gradient(ellipse at 50% 35%,var(--fe
 #win h2{margin:0;font:600 30px/1.1 var(--f-rank);color:var(--paper);opacity:.85;text-wrap:balance}
 #win p{margin:0;font-size:14px}
 #menu input[type=range]{width:160px;accent-color:var(--glow)}
+#bExit{min-width:36px;padding:9px 10px;margin-right:20px;opacity:.75}
+#bye{position:fixed;inset:0;background:#000;z-index:9500;display:flex;align-items:center;justify-content:center;text-align:center;color:#8f8673;font:500 15px/1.5 var(--f-ui);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 #menuVer{display:flex;justify-content:space-between;align-items:center;gap:14px;padding-bottom:10px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
 #menuVer .btn{min-height:30px;padding:6px 11px}
 #about{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,92%);max-height:88%;display:flex;flex-direction:column;gap:12px;background:#18241f;border:1px solid var(--line);border-radius:12px;padding:16px 18px;z-index:7000;color:var(--muted);font-size:14px}
@@ -88,6 +90,7 @@ body{height:100%;margin:0;background:radial-gradient(ellipse at 50% 35%,var(--fe
 <div id="app"><div id="board">
   <div id="bar">
     <div class="row">
+      <button class="btn" id="bExit" type="button" aria-label="Exit">✕</button>
       <button class="btn" id="bRew" type="button">Rewind</button>
       <button class="btn" id="bNew" type="button">New</button>
       <button class="btn" id="bMenu" type="button" aria-label="Settings">⋯</button>
@@ -105,6 +108,7 @@ body{height:100%;margin:0;background:radial-gradient(ellipse at 50% 35%,var(--fe
   <div id="toast" hidden></div>
   <div id="win" hidden><h2>All eight suits home</h2><p id="winMsg"></p><button class="btn" id="bAgain" type="button">Deal again</button></div>
 </div></div>
+<div id="bye" hidden><p>Rain is off.<br>Swipe Night Spider away to close it, or tap to keep playing.</p></div>
 <div id="clock" hidden>
   <div id="clockFace"><div id="clockStart"><span>Started</span><b id="clockStartTime" style="font-weight:500">12:00</b></div><div id="clockTime">12:00</div><div id="clockHint">Swipe down to dim, up to brighten · double-tap to return</div></div>
   <div id="clockVolRow"><span>Rain</span><input type="range" id="clockVol" min="0" max="100" aria-label="Rain volume"></div>
@@ -455,6 +459,7 @@ document.getElementById('bNew').onclick=()=>{
 document.getElementById('bMenu').onclick=()=>{const m=document.getElementById('menu');m.hidden=!m.hidden};
 // ---- version and history (newest first) ----
 const HISTORY=[
+  ['0.3.5','Nov 28, 2026','Rain pauses whenever you switch away from the app or the screen turns off, and picks up again when you come back. Small ✕ Exit button at the far left of the bottom row: it stops the rain at once and closes the app.'],
   ['0.3.4','Nov 15, 2026','The clock shows the time it was opened, labeled Started, in smaller numbers above the main time. It stays the same while the clock is on.'],
   ['0.3.3','Nov 2, 2026','Version number at the top of the ⋯ menu. New About window with this version history.'],
   ['0.3.2','Nov 2, 2026','Fixed the rain not starting on the phone. Android only allows sound once a finger lifts from the screen, so the rain now starts then, and any touch restarts it if the phone paused it.'],
@@ -521,11 +526,23 @@ function setVol(sec){
 // So remembered rain starts when a touch ends, and any touch wakes the sound if the phone paused it.
 function wakeRain(){if(!opts.rain)return;if(!rainOn)startRain();else if(actx&&actx.state!=='running')actx.resume()}
 ['pointerup','touchend','click'].forEach(ev=>document.addEventListener(ev,wakeRain,true));
+// Leaving the app (switching away, or the screen turning off) pauses the rain; coming back resumes it.
 document.addEventListener('visibilitychange',()=>{
-  if(document.visibilityState!=='visible')return;
-  if(rainOn&&actx)actx.resume();
+  if(document.visibilityState!=='visible'){if(actx)actx.suspend();return}
+  if(rainOn&&actx&&document.getElementById('bye').hidden)actx.resume();
   if(!clockEl.hidden)lockScreen();
 });
+
+// ---- exit: stop the rain right away, then close the app ----
+function exitApp(){
+  stopHints();save();
+  if(!clockEl.hidden)closeClock();
+  if(actx)actx.suspend();
+  try{window.close()}catch(e){}
+  // If the phone keeps the app open, cover it quietly until the next tap.
+  setTimeout(()=>{if(document.visibilityState==='visible')document.getElementById('bye').hidden=false},300);
+}
+document.getElementById('bye').addEventListener('click',()=>{document.getElementById('bye').hidden=true;if(rainOn&&actx)actx.resume()});
 
 // ---- clock: full screen, dim by swiping down ----
 const clockEl=document.getElementById('clock');
@@ -574,6 +591,7 @@ document.getElementById('optVol').addEventListener('input',e=>volFrom(e.target))
 document.getElementById('optVol').addEventListener('change',saveOpts);
 document.getElementById('optRain').onchange=e=>{opts.rain=e.target.checked;opts.rain?startRain():stopRain();saveOpts()};
 document.getElementById('bClock').onclick=openClock;
+document.getElementById('bExit').onclick=exitApp;
 document.getElementById('optEmpty').onchange=e=>{allowEmpty=e.target.checked;saveOpts()};
 document.getElementById('bDone').onclick=autoComplete;
 window.addEventListener('resize',()=>{board.classList.add('still');render(S.won?{fly:true}:{});requestAnimationFrame(()=>board.classList.remove('still'))});
