@@ -459,6 +459,7 @@ document.getElementById('bNew').onclick=()=>{
 document.getElementById('bMenu').onclick=()=>{const m=document.getElementById('menu');m.hidden=!m.hidden};
 // ---- version and history (newest first) ----
 const HISTORY=[
+  ['0.3.6','Dec 17, 2026','Rain volume slider recalibrated: its far right end is now 30% of the old maximum, so normal listening levels sit further along the slider. Your saved setting was moved to match, so the rain sounds the same as before.'],
   ['0.3.5','Nov 28, 2026','Rain pauses whenever you switch away from the app or the screen turns off, and picks up again when you come back. Small ✕ Exit button at the far left of the bottom row: it stops the rain at once and closes the app.'],
   ['0.3.4','Nov 15, 2026','The clock shows the time it was opened, labeled Started, in smaller numbers above the main time. It stays the same while the clock is on.'],
   ['0.3.3','Nov 2, 2026','Version number at the top of the ⋯ menu. New About window with this version history.'],
@@ -519,7 +520,7 @@ function startRain(){
 function stopRain(){rainOn=false;setVol(.8)}
 function setVol(sec){
   if(!actx)return;
-  const v=rainOn?Math.pow(opts.vol/100,2)*.8:0,g=master.gain,t=actx.currentTime;
+  const v=rainOn?Math.pow(opts.vol/100,2)*.24:0,g=master.gain,t=actx.currentTime;
   g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(v,t+sec);
 }
 // Phones only allow sound after a touch, and on Android a touch only counts once the finger lifts.
@@ -599,6 +600,8 @@ window.addEventListener('resize',()=>{board.classList.add('still');render(S.won?
 function start(data){
   Object.assign(opts,fetchKey(KEY_OPT)||{});
   stockLeft=false;allowEmpty=!!opts.allowEmpty;
+  // 0.3.6: the slider's top end is now 30% of the old one; move a saved setting so the rain keeps its loudness
+  if(!opts.vol30){opts.vol=Math.min(100,Math.round(opts.vol*Math.sqrt(.8/.24)));opts.vol30=true;saveOpts()}
   document.getElementById('optEmpty').checked=allowEmpty;
   document.getElementById('optRain').checked=!!opts.rain;
   document.getElementById('optVol').value=opts.vol;
